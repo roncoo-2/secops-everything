@@ -2,7 +2,7 @@
 
 Date: 2026-11-10. Source frameworks: CIS Benchmarks (Linux, Docker, Kubernetes), AWS Startup Security Baseline (Prescriptive Guidance), AWS Well-Architected Security Pillar, Cloudflare security-audit-skill methodology.
 
-Current coverage: VPS 23, AWS 45, GCP 14, K8S 18, IAC 6, CLIENT 9 = **115 checks**.
+Current coverage: VPS 23, AWS 57, GCP 14 (parked), K8S 18, IAC 6, CLIENT 9 = **127 checks**.
 
 ## Added in this pass (validated format, not yet run on a live host)
 
@@ -10,7 +10,7 @@ VPS L17-L23: sysctl/kernel hardening, UID-0 and empty passwords, sudoers breadth
 
 ## Remaining gaps, by priority
 
-### P1 — GCP (14 checks, thinnest surface vs risk)
+### PARKED — GCP (14 checks, dropped from scope 2026-11-10 by owner decision; file kept)
 - Primitive role grants on service accounts (owner/editor) — the GCP equivalent of W3/W24 on AWS.
 - Org policy: public access prevention on storage buckets at org/project level.
 - Service account key age and unused-key detection.
@@ -35,12 +35,8 @@ VPS L17-L23: sysctl/kernel hardening, UID-0 and empty passwords, sudoers breadth
 - Drift detection cadence (plan in CI on schedule).
 - Module source pinning (git ref, not branch).
 
-### P2 — AWS (45 checks, strong)
-- IAM Access Analyzer enabled per account.
-- RDS automated backups + PITR window (W20 covers EOL only).
-- VPC Flow Logs on production VPCs.
-- KMS key rotation enabled.
-- Security Hub / Foundational Security Best Practices enabled.
+### DONE — AWS Startup Security Baseline (W46-W57 added)
+All 32 controls of the AWS Startup Security Baseline (ACCT.01-17, WKLD.01-15) now map to a check. Remaining AWS depth items: RDS PITR window, VPC Flow Logs, KMS key rotation, CIS AWS Foundations cross-check.
 
 ## Method notes
 

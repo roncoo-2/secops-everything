@@ -33,7 +33,7 @@ Load per target: CHECKS-AWS / CHECKS-GCP / CHECKS-VPS / CHECKS-K8S / CHECKS-IAC 
 | Target | Load |
 |---|---|
 | Docker/VPS host | `references/CHECKS-VPS.md` |
-| GCP project | `references/CHECKS-GCP.md` |
+| GCP project (parked 2026-11-10: AWS-only focus; file kept for future use) | `references/CHECKS-GCP.md` |
 | AWS account | `references/CHECKS-AWS.md` |
 | Kubernetes cluster (GKE/EKS) | `references/CHECKS-K8S.md` |
 | Terraform/IaC present | `references/CHECKS-IAC.md` |
