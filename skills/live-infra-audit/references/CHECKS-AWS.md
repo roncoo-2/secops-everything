@@ -1,4 +1,4 @@
-# AWS checks (W1-W23, one-line killers W24-W32, evidence-based W33-W45)
+# AWS checks (W1-W23, one-line killers W24-W32, evidence-based W33-W45, startup-baseline coverage W46-W57)
 
 | # | Check | Command | Finding if |
 |---|---|---|---|
@@ -92,3 +92,23 @@ Sources: ramimac/aws-customer-security-incidents (2014-2024) + Datadog Security 
 3. simulate-principal-policy can report allowed before a freshly attached inline policy propagates — re-probe with a real call before retrying.
 4. A cluster can stay ACTIVE while its referenced IAM role is missing; recreate the same-name role if a child-resource create reports the role not found.
 5. After every create command, verify the resource exists with a get/list call. Filter pipes (head, tail) swallow AccessDenied errors and produce false ready states.
+
+## AWS Startup Security Baseline coverage (W46-W57)
+
+Mapped 1:1 to the AWS Prescriptive Guidance AWS Startup Security Baseline (2026). Each control that was not already covered by W1-W45 gets a check here. Baseline IDs in parentheses.
+
+| # | Check | Command | Finding if |
+|---|---|---|---|
+| W46 | Account contacts (ACCT.01) | `aws account get-contact-information` | Alternate security/billing contacts missing or pointing at a personal address of a departed employee |
+| W47 | Password policy (ACCT.06) | `aws iam get-account-password-policy` | NoSuchEntity, or MinimumPasswordLength < 12, or RequireUppercase/Lowercase/Numbers/Symbols false, or PasswordReusePrevention < 24 |
+| W48 | IAM Access Analyzer (ACCT.11) | `aws accessanalyzer list-analyzers` | No active ACCOUNT-scope analyzer = no external-access detection |
+| W49 | Trusted Advisor high risk (ACCT.12) | `aws support describe-trusted-advisor-checks --language en` then `describe-trusted-advisor-check-result --check-id <id>` | Any check in `error` or `warning` state in the security category (requires Business/Enterprise support; otherwise mark needs_validation: support plan) |
+| W50 | Security Hub (ACCT.15) | `aws securityhub describe-hub` | Not subscribed, or AWS Foundational Security Best Practices standard not enabled |
+| W51 | Unused VPCs and SGs (ACCT.09) | `aws ec2 describe-security-groups` cross-referenced with `describe-network-interfaces` and `describe-network-acls`; `aws ec2 describe-vpcs` with no ENIs | Unattached SGs with 0.0.0.0/0 rules (reused later by accident) or VPCs with no resources |
+| W52 | Region restriction (ACCT.17) | `aws organizations list-policies --filter SERVICE_CONTROL_POLICY` + `describe-effective-policy` | No SCP restricting API calls to used Regions: credentials work in every Region, including ones you never monitor |
+| W53 | Compute uses IAM roles (WKLD.01) | `aws ec2 describe-instances --query 'Reservations[].Instances[].IamInstanceProfile'` and `aws lambda get-function-configuration --query 'Role'` | Long-lived keys baked into compute instead of an instance profile/execution role |
+| W54 | S3 data events (WKLD.07) | `aws cloudtrail get-event-selectors --trail-name <trail>` | No data events for buckets holding sensitive data (object-level reads leave no trace) |
+| W55 | RDS encryption (WKLD.09) | `aws rds describe-db-instances --query 'DBInstances[].[DBInstanceIdentifier,StorageEncrypted]'` | StorageEncrypted false on any production instance (cannot be enabled in place: recreate or snapshot-copy) |
+| W56 | Public subnets (WKLD.10) | `aws ec2 describe-route-tables --filters Name=association.main,Values=false` + `describe-subnets` | A subnet with an internet gateway route hosting databases or internal services (should be private + NAT or VPC endpoints) |
+| W57 | Edge protection (WKLD.14) | `aws wafv2 list-web-acls --scope REGIONAL` + `aws cloudfront list-distributions` | Public ALB/CloudFront endpoints with no WAF ACL attached |
+
