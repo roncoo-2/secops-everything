@@ -1,4 +1,14 @@
-# roqy-audit
+# secops-everything
+
+[![price: free](https://img.shields.io/badge/price-free-brightgreen)](https://github.com/roncoo-2/secops-everything)
+[![license: MIT](https://img.shields.io/badge/license-MIT-4B32F0)](LICENSE)
+[![access: read-only](https://img.shields.io/badge/access-read--only-orange)](#what-it-does)
+[![network: none](https://img.shields.io/badge/network-none-lightgrey)](#what-it-does)
+[![stars](https://img.shields.io/github/stars/roncoo-2/secops-everything)](https://github.com/roncoo-2/secops-everything/stargazers)
+
+<img src="https://roqy.io/logo.png" alt="roqy.io" width="180">
+
+Formerly `roqy-audit`. Same toolkit, renamed as the free SecOps layer.
 
 Read-only infrastructure audit toolkit for startups without a DevOps engineer.
 Built and battle-tested by [roqy.io](https://roqy.io) on our own stack first:
@@ -13,8 +23,8 @@ Three layers, one report:
 
 | Layer | Tool | What it checks |
 |---|---|---|
-| Repo | `skills/infra-readiness-audit` | Secrets in git, CI/CD gates, Terraform state, review gaps |
-| Live | `skills/live-infra-audit` | What is actually running: ports, TLS, backups, disk, cloud, K8s |
+| Repo | `skills/infra-readiness-audit` | Secrets in git, CI/CD gates, Helm, Terraform, Docker, agent-context files. No cloud call. |
+| Live | `skills/live-infra-audit` | What is actually running on the VPS: ports, TLS, backups, disk |
 | Change safety | [floci](https://github.com/floci-io/floci) (external) | Client IaC run against an emulated cloud before prod |
 
 Methodology follows [Cloudflare's security-audit-skill](https://github.com/cloudflare/security-audit-skill):
@@ -37,33 +47,7 @@ recon before judgment, a pass that tries to disprove each finding, verdicts
 | L8 | Firewall | Inactive while public services listen |
 | L9 | SSH | Password auth on or root password login |
 
-### GCP — `skills/live-infra-audit/references/CHECKS-GCP.md`
-
-| # | Check | Finding if |
-|---|---|---|
-| G1 | Open firewall | 0.0.0.0/0 allowing tcp:22/3389 or management ports |
-| G2 | Over-privileged service account | SA with roles/editor or owner AND a user-managed key |
-| G3 | VM scopes | cloud-platform scope on a running VM |
-| G4 | Budget alert | Zero budgets = cloud bills with no alert |
-| G5 | Disk backups | No snapshot schedule |
-| G6 | Public bucket object | Anonymous 200 on an object that should be private |
-| A1-A4 | Audit logs | No activity trail, no attribution, nobody watching the logs, data access unlogged (default OFF in GCP) |
-
-### AWS — `skills/live-infra-audit/references/CHECKS-AWS.md`
-
-| # | Check | Finding if |
-|---|---|---|
-| W1 | Public S3 buckets | Bucket policy public or anonymous 200 |
-| W2 | Open security groups | tcp:22/3389/admin ports from 0.0.0.0/0 |
-| W3 | Long-lived IAM keys | Keys older than 90 days, Active keys for departed users |
-| W4 | Root MFA | Root account without MFA (P0) |
-| W5 | Account-level S3 block | No account guardrail |
-| W6 | CloudTrail | Zero trails = no change history |
-| W7 | Budgets | None = bills with no alert |
-| W8 | Config / GuardDuty | Both empty = no guardrails |
-| W9 | EKS public endpoint | True without CIDR restriction. This is the EKS DEFAULT, not a misconfiguration |
-
-### Kubernetes (GKE / EKS) — `skills/live-infra-audit/references/CHECKS-K8S.md`
+### Kubernetes manifests — `skills/live-infra-audit/references/CHECKS-K8S.md`
 
 | # | Check | Finding if |
 |---|---|---|
@@ -74,7 +58,7 @@ recon before judgment, a pass that tries to disprove each finding, verdicts
 | K11 | Image + limits | `:latest` images, no resource limits |
 | K12 | NetworkPolicy | Zero policies = any pod reaches any pod (default on fresh clusters) |
 | K13 | Token automount | Every pod holds a live API token it never uses |
-| K1-K6 | Access architecture | Discovery questions: private EKS behind VPN, CI/CD path, vendor access, Jenkins with prod credentials |
+| K1-K6 | Access architecture | Discovery questions from files in git. No cloud API. |
 
 ### Terraform / IaC — `skills/live-infra-audit/references/CHECKS-IAC.md`
 
@@ -105,11 +89,7 @@ issue is detected AND compensating controls produce `rejected`, not `confirmed`.
 
 | Canary | Planted | Detected | Rejected correctly |
 |---|---|---|---|
-| GCP project | open firewall, SA editor+key, VM scope, no budget, no snapshots | 5/5 | public bucket (org policy) |
-| GKE cluster | privileged pod + hostPath, LB on admin panel, cluster-admin to default SA, :latest no limits, zero netpol | 5/5 | kube-system noise (excluded by rule) |
-| AWS account | public bucket with policy, open SG on 22 | 2/2 | object-ACL path (BucketOwnerEnforced) |
-| AWS EKS default state | nothing — default-state findings | public endpoint, no netpol, no CloudTrail, no budgets | clean RBAC, no legacy tokens |
-| roqy VPS (real) | none — real environment | 8 findings incl. 2 P0 the repo audit missed | TLS valid, restart policies ok |
+| roqy VPS (real) | none. Real environment | 8 findings incl. 2 P0 the repo audit missed | TLS valid, restart policies ok |
 
 Real run reports: `docs/runs/`.
 
@@ -125,7 +105,7 @@ items, planted-finding coverage. It caught 4 real bugs across 8 live runs:
 3. Harness regex false positive on verdicts outside parentheses.
 4. Gating on the agent process exit code instead of artifact validity.
 
-`harness/run_scenarios.py` runs per-target scenarios (repo / vps / gcp, gke opt-in).
+`harness/run_scenarios.py` runs per-target scenarios (repo / vps).
 
 ## Install
 
@@ -150,10 +130,10 @@ audit the live server, read-only                   # live layer (confirms target
 ## Docs
 
 - `docs/AGENT-RUNBOOK.md` — what the agent does, step by step, per client.
-- `docs/CLIENT-ONBOARDING-AWS.md` — screen-by-screen: how the client creates the read-only identity.
 - `docs/CONTEXT-BUDGET.md` — how the audit runs without timeouts and without blowing the agent's context window.
 - `docs/runs/` — real audit reports from our own infrastructure.
 - `skills/live-infra-audit/SKILL.md` — the router; loads only the reference file for the target's platform.
+- `skills/infra-readiness-audit/references/04-repo-static-devops-secops.md`: 61 repo-only checks (agent context, Helm, Terraform, Docker, CI). No cloud call.
 
 ## License
 

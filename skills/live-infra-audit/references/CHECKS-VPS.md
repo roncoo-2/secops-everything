@@ -1,4 +1,4 @@
-# VPS / Docker checks (L1-L16, validated on the roqy VPS)
+# VPS / Docker checks (L1-L23, validated on the roqy VPS)
 
 | # | Check | Command | Finding if |
 |---|---|---|---|
@@ -24,6 +24,18 @@ Validated lessons: host-header routing is the blind spot of port scans — a pub
 | L14 | IPv6 exposure | `ss -tlnp \| grep ':::'` + `ip6tables -L -n` | Service on `::` with no ip6tables rules = publicly reachable over IPv6 while the v4 firewall looks tight |
 | L15 | Debug endpoints | `curl -s -o /dev/null -w '%{http_code}' https://<domain>/actuator/env /debug/pprof/ /metrics /_debug` | 200 on any = keys, heap dumps, internal topology exposed on the public domain |
 | L16 | Dangling CNAME takeover | enumerate CNAMEs (crt.sh + zone), resolve each, check for provider NXDOMAIN/NOSUCHSERVICE responses | CNAME to a deprovisioned S3/CloudFront/Heroku target = anyone can claim your subdomain |
+
+## Host hardening (L17-L23: CIS Linux + Docker benchmark subset)
+
+| # | Check | Command | Finding if |
+|---|---|---|---|
+| L17 | Kernel / sysctl | `sysctl kernel.randomize_va_space net.ipv4.ip_forward net.ipv4.conf.all.accept_redirects net.ipv4.conf.all.send_redirects` | ASLR off, IP forwarding on a host that is not a router/NAT, or ICMP redirects accepted |
+| L18 | UID 0 and empty passwords | `awk -F: '$3==0 {print $1}' /etc/passwd; awk -F: '$2=="" {print $1}' /etc/shadow` | Any UID-0 account besides root, or any account with an empty password hash |
+| L19 | Sudoers breadth | `grep -rE 'NOPASSWD\|ALL=\(ALL' /etc/sudoers /etc/sudoers.d/ 2>/dev/null` | A non-root user with passwordless full sudo on a shared host |
+| L20 | Secrets on disk | `grep -rIlE '(AKIA[0-9A-Z]{16}\|sk-[A-Za-z0-9]{20}\|BEGIN [A-Z ]*PRIVATE KEY)' /root /opt /etc --include='*.env' --include='*.yml' --include='*.json' 2>/dev/null` | Key material in plaintext files; check permissions and whether any non-root user can read them. Never print the value |
+| L21 | Cron persistence | `crontab -l 2>/dev/null; ls /etc/cron.d /etc/cron.daily 2>/dev/null; systemctl list-timers --all` | Entries that pipe a network fetch into a shell (`curl ... \| sh`), run from /tmp, or write to system paths |
+| L22 | Audit logging | `systemctl is-active auditd 2>/dev/null; ls -la /var/log/auth.log* 2>/dev/null` | No auditd and no auth log retention: brute force and privilege escalation leave no trace |
+| L23 | Container capabilities | `docker inspect -f '{{.Name}} privileged={{.HostConfig.Privileged}} caps={{.HostConfig.CapAdd}}' $(docker ps -q)` | `privileged=true` or `cap_add: SYS_ADMIN` on a production container (host escape in one step) |
 
 ## Expiry forecast (L10-L11)
 
